@@ -2,6 +2,7 @@ package com.diego.ecommerce.order.service;
 
 import java.math.BigDecimal;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
@@ -13,6 +14,7 @@ import com.diego.ecommerce.order.domain.Pedido;
 import com.diego.ecommerce.order.dto.ItemPedidoRequest;
 import com.diego.ecommerce.order.dto.PedidoRequest;
 import com.diego.ecommerce.order.dto.PedidoResponse;
+import com.diego.ecommerce.order.messaging.PedidoCriadoEvent;
 import com.diego.ecommerce.order.repository.PedidoRepository;
 
 import org.springframework.transaction.annotation.Transactional;
@@ -23,6 +25,7 @@ import lombok.RequiredArgsConstructor;
 public class PedidoService {
     private final PedidoRepository pedidos;
     private final CatalogClient catalogo;
+    private final ApplicationEventPublisher eventos;
 
     /*Esse método é responsável por criar um pedido vazio com o valor padrão pedente e começa o total em zero
      Para cada item do pedido, pergunta ao catálogo pelo produto(catalogo.buscarProduto). Se o produto não existir, ele lança o erro 400, e se estiver o catálogo estiver fora do ar, o 503
@@ -59,7 +62,9 @@ public class PedidoService {
         }
         
         pedido.setTotal(total);
-        return PedidoResponse.de(pedidos.save(pedido));
+        Pedido salvo = pedidos.save(pedido);
+        eventos.publishEvent(new PedidoCriadoEvent(salvo.getId(), salvo.getTotal()));
+        return PedidoResponse.de(salvo);
     }
 
     @Transactional(readOnly = true)
